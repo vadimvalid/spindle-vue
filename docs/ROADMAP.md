@@ -12,25 +12,22 @@
 | 3 | Валидация результата через Zod | `shared/schemas/component.ts` |
 | 4 | Компиляция SFC → JS + CSS (`vue/compiler-sfc` + `esbuild`) | `server/utils/compileSfc.ts`, `server/api/compile.post.ts`, `shared/types/compile.ts` |
 | 5 | Вызов компиляции со страницы после валидации | `app/pages/generate.vue` |
+| 6 | Живое превью в `<iframe sandbox="allow-scripts">` (srcdoc + import map на Vue CDN) | `app/components/ComponentPreview.vue` |
+
+| 7 | Runtime-ошибки из iframe → `postMessage` → `emit("runtimeError")` → список на странице | `ComponentPreview.vue`, `generate.vue` |
+
+Хвост: в `onFinish` (`generate.vue`) проверять `streamError` **раньше** `!result`, иначе ошибка схемы
+показывается как «Model returned no output».
 
 ## Сейчас ⏳
 
-**Шаг 6. Живое превью в `<iframe>`**
-- `app/components/ComponentPreview.vue`: props `js`, `css` → `srcdoc` HTML
-- `<iframe sandbox="allow-scripts">` без `allow-same-origin` (изоляция недоверенного кода)
-- import map: `"vue"` → `https://cdn.jsdelivr.net/npm/vue@${version}/dist/vue.runtime.esm-browser.prod.js`
-  (`version` импортируется из `"vue"`, чтобы совпадала с компилятором)
-- в module-скрипте: скомпилированный JS + `createApp(__sfc__).mount("#app")`
-- экранировать `</script` и `</style` в js/css
-- подключить в `generate.vue` в ветке `compiled?.ok`
+**Шаг 8. Автоисправление**
+- 8a: `server/api/fix.post.ts` — `{ prompt, code, errors[] }` → `generateText` + `Output.object(ComponentSchema)` → `result.output`;
+  `buildFixPrompt()` в `server/utils/prompts.ts`; на странице кнопка «Fix with AI» → валидация → `compile()`
+- 8b: запуск автоматически при ошибках компиляции/запуска, максимум 2 попытки, ждать ~1 с,
+  чтобы собрать все runtime-ошибки
 
 ## Дальше
-
-**Ядро:**
-7. **Runtime-ошибки из iframe** — iframe ловит ошибки (`window.onerror`, `app.config.errorHandler`)
-   и шлёт их родителю через `postMessage`; страница показывает их.
-8. **Автоисправление** — ошибки компиляции/запуска отправляются модели («вот код, вот ошибка, исправь»),
-   максимум 2–3 попытки.
 
 **Удобство:**
 9. **Интерфейс** — вкладки «Превью / Код», «Копировать», скачать `.vue`; убрать сырые блоки JS/CSS.

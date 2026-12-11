@@ -17,8 +17,12 @@ type Validation =
 const prompt = ref("");
 const validation = ref<Validation | null>(null);
 
+const runtimeErrors = ref<string[]>([]);
+
 async function compile(code: string) {
   isCompiling.value = true;
+  runtimeErrors.value = [];
+
   try {
     compiled.value = await $fetch("/api/compile", {
       method: "POST",
@@ -41,6 +45,10 @@ const { object, submit, isLoading, error, stop } = useObject({
   onFinish: ({ object: result, error: streamError }) => {
     // A text stream has no error channel: if the model call fails on the server,
     // the client just gets an empty body, so `result` is undefined
+    if (streamError) {
+      validation.value = { ok: false, issues: [streamError.message] };
+      return;
+    }
     if (!result) {
       validation.value = {
         ok: false,
@@ -48,10 +56,6 @@ const { object, submit, isLoading, error, stop } = useObject({
           "Model returned no output (provider error?). Check the server logs.",
         ],
       };
-      return;
-    }
-    if (streamError) {
-      validation.value = { ok: false, issues: [streamError.message] };
       return;
     }
 
@@ -82,8 +86,15 @@ const handleSubmit = () => {
   if (!canSend.value) return;
   validation.value = null;
   compiled.value = null;
+  runtimeErrors.value = [];
   submit({ prompt: prompt.value.trim() });
 };
+
+function onRuntimeError(message: string) {
+  if (!runtimeErrors.value.includes(message)) {
+    runtimeErrors.value.push(message);
+  }
+}
 </script>
 
 <template>
@@ -134,6 +145,20 @@ const handleSubmit = () => {
 
       <template v-else-if="compiled?.ok">
         <p>✅ Compiled</p>
+        <h3>Preview</h3>
+        <ComponentPreview
+          :js="compiled.js"
+          :css="compiled.css"
+          @runtime-error="onRuntimeError"
+        />
+        <div v-if="runtimeErrors.length" role="alert">
+          <p>⚠️ Runtime errors:</p>
+          <ul>
+            <li v-for="e in runtimeErrors" :key="e">
+              <pre>{{ e }}</pre>
+            </li>
+          </ul>
+        </div>
         <h3>JS</h3>
         <pre><code>{{ compiled.js }}</code></pre>
         <h3>CSS</h3>
