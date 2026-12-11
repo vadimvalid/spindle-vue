@@ -16,16 +16,15 @@
 
 | 7 | Runtime-ошибки из iframe → `postMessage` → `emit("runtimeError")` → список на странице | `ComponentPreview.vue`, `generate.vue` |
 
-Хвост: в `onFinish` (`generate.vue`) проверять `streamError` **раньше** `!result`, иначе ошибка схемы
-показывается как «Model returned no output».
+| 8a | Исправление по кнопке «Fix with AI»: `{ prompt, code, errors[] }` → `generateText` + `Output.object` → валидация → `compile()` | `server/api/fix.post.ts`, `buildFixPrompt()` в `server/utils/prompts.ts`, `generate.vue` |
 
 ## Сейчас ⏳
 
-**Шаг 8. Автоисправление**
-- 8a: `server/api/fix.post.ts` — `{ prompt, code, errors[] }` → `generateText` + `Output.object(ComponentSchema)` → `result.output`;
-  `buildFixPrompt()` в `server/utils/prompts.ts`; на странице кнопка «Fix with AI» → валидация → `compile()`
-- 8b: запуск автоматически при ошибках компиляции/запуска, максимум 2 попытки, ждать ~1 с,
-  чтобы собрать все runtime-ошибки
+**Шаг 8b. Автоматический запуск исправления**
+- `watch(currentErrors, ..., { deep: true })` (без `deep` не сработает на `push` в тот же массив)
+- пауза ~1 с перед запуском (`setTimeout`/`clearTimeout`), чтобы собрать все runtime-ошибки
+- максимум 2 автопопытки (`autoFixAttempts`), сброс в `handleSubmit`; ручная кнопка остаётся
+- статус «Auto-fix 1/2…» и сообщение, когда попытки кончились
 
 ## Дальше
 

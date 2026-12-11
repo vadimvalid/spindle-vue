@@ -33,3 +33,5 @@ export const ValidComponentSchema = ComponentSchema.extend({
 });
 
 export type GeneratedComponent = z.infer<typeof ValidComponentSchema>;
+
+export type RawComponent = z.infer<typeof ComponentSchema>;

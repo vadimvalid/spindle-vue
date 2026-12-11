@@ -4,11 +4,15 @@ import {
   ComponentSchema,
   ValidComponentSchema,
   type GeneratedComponent,
+  type RawComponent,
 } from "#shared/schemas/component";
 import type { CompileResult } from "#shared/types/compile";
 
 const compiled = ref<CompileResult | null>(null);
 const isCompiling = ref(false);
+const lastPrompt = ref("");
+const isFixing = ref(false);
+const fixError = ref<string | null>(null);
 
 type Validation =
   | { ok: true; component: GeneratedComponent }
@@ -38,6 +42,21 @@ async function compile(code: string) {
   }
 }
 
+function validateComponent(raw: RawComponent): Validation {
+  const parsed = ValidComponentSchema.safeParse({
+    ...raw,
+    code: stripCodeFences(raw.code),
+  });
+  return parsed.success
+    ? { ok: true, component: parsed.data }
+    : {
+        ok: false,
+        issues: parsed.error.issues.map(
+          (issue) => `${issue.path.join(".") || "root"}: ${issue.message}`,
+        ),
+      };
+}
+
 const { object, submit, isLoading, error, stop } = useObject({
   api: "/api/generate",
   schema: ComponentSchema,
@@ -60,25 +79,27 @@ const { object, submit, isLoading, error, stop } = useObject({
     }
 
     // Cheap deterministic fix first, then content checks
-    const parsed = ValidComponentSchema.safeParse({
-      ...result,
-      code: stripCodeFences(result.code),
-    });
-
-    validation.value = parsed.success
-      ? { ok: true, component: parsed.data }
-      : {
-          ok: false,
-          issues: parsed.error.issues.map(
-            (issue) => `${issue.path.join(".") || "root"}: ${issue.message}`,
-          ),
-        };
-
-    if (parsed.success) {
-      compile(parsed.data.code);
+    validation.value = validateComponent(result);
+    if (validation.value.ok) {
+      compile(validation.value.component.code);
     }
   },
 });
+
+const currentErrors = computed(() =>
+  compiled.value && !compiled.value.ok
+    ? compiled.value.errors
+    : runtimeErrors.value,
+);
+
+const canFix = computed(
+  () =>
+    validation.value?.ok === true &&
+    currentErrors.value.length > 0 &&
+    !isFixing.value &&
+    !isCompiling.value &&
+    !isLoading.value,
+);
 
 const canSend = computed(() => !isLoading.value && !!prompt.value.trim());
 
@@ -87,12 +108,40 @@ const handleSubmit = () => {
   validation.value = null;
   compiled.value = null;
   runtimeErrors.value = [];
+  lastPrompt.value = prompt.value.trim();
+  fixError.value = null;
   submit({ prompt: prompt.value.trim() });
 };
 
 function onRuntimeError(message: string) {
   if (!runtimeErrors.value.includes(message)) {
     runtimeErrors.value.push(message);
+  }
+}
+
+async function fixComponent() {
+  if (!canFix.value || !validation.value?.ok) return;
+
+  isFixing.value = true;
+  fixError.value = null;
+  try {
+    const fixed = await $fetch("/api/fix", {
+      method: "POST",
+      body: {
+        prompt: lastPrompt.value,
+        code: validation.value.component.code,
+        errors: currentErrors.value,
+      },
+    });
+
+    validation.value = validateComponent(fixed);
+    if (validation.value.ok) {
+      await compile(validation.value.component.code);
+    }
+  } catch (err) {
+    fixError.value = `Fix failed: ${err instanceof Error ? err.message : String(err)}`;
+  } finally {
+    isFixing.value = false;
   }
 }
 </script>
@@ -128,7 +177,7 @@ function onRuntimeError(message: string) {
       </template>
 
       <h3>Code</h3>
-      <pre><code>{{ object.code }}</code></pre>
+      <pre><code>{{ validation?.ok ? validation.component.code : object.code }}</code></pre>
     </section>
 
     <section v-if="validation" aria-live="polite">
@@ -174,5 +223,11 @@ function onRuntimeError(message: string) {
         </ul>
       </template>
     </section>
+    <div v-if="canFix || isFixing || fixError">
+      <button type="button" :disabled="!canFix" @click="fixComponent">
+        {{ isFixing ? "Fixing…" : "Fix with AI" }}
+      </button>
+      <p v-if="fixError" role="alert">{{ fixError }}</p>
+    </div>
   </div>
 </template>
