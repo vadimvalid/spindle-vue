@@ -103,6 +103,12 @@ const canFix = computed(
 
 const canSend = computed(() => !isLoading.value && !!prompt.value.trim());
 
+const MAX_AUTO_FIXES = 2;
+const AUTO_FIX_DELAY_MS = 1000;
+
+const autoFixAttempts = ref(0);
+let autoFixTimer: ReturnType<typeof setTimeout> | undefined;
+
 const handleSubmit = () => {
   if (!canSend.value) return;
   validation.value = null;
@@ -111,6 +117,8 @@ const handleSubmit = () => {
   lastPrompt.value = prompt.value.trim();
   fixError.value = null;
   submit({ prompt: prompt.value.trim() });
+  autoFixAttempts.value = 0;
+  clearTimeout(autoFixTimer);
 };
 
 function onRuntimeError(message: string) {
@@ -144,6 +152,27 @@ async function fixComponent() {
     isFixing.value = false;
   }
 }
+
+watch(
+  currentErrors,
+  (errors) => {
+    clearTimeout(autoFixTimer);
+
+    if (errors.length === 0) return;
+    if (autoFixAttempts.value >= MAX_AUTO_FIXES) return;
+
+    autoFixTimer = setTimeout(() => {
+      if (!canFix.value) return;
+      autoFixAttempts.value++;
+      fixComponent();
+    }, AUTO_FIX_DELAY_MS);
+  },
+  { deep: true },
+);
+
+onBeforeUnmount(() => {
+  clearTimeout(autoFixTimer);
+});
 </script>
 
 <template>
@@ -223,7 +252,18 @@ async function fixComponent() {
         </ul>
       </template>
     </section>
-    <div v-if="canFix || isFixing || fixError">
+    <div v-if="canFix || isFixing || fixError || autoFixAttempts > 0">
+      <p v-if="isFixing && autoFixAttempts > 0" aria-live="polite">
+        🔧 Auto-fixing… attempt {{ autoFixAttempts }} / {{ MAX_AUTO_FIXES }}
+      </p>
+      <p
+        v-else-if="autoFixAttempts >= MAX_AUTO_FIXES && currentErrors.length"
+        role="alert"
+      >
+        Auto-fix gave up after {{ MAX_AUTO_FIXES }} attempts. Try “Fix with AI”
+        again or rephrase the request.
+      </p>
+
       <button type="button" :disabled="!canFix" @click="fixComponent">
         {{ isFixing ? "Fixing…" : "Fix with AI" }}
       </button>
