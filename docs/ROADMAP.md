@@ -20,12 +20,19 @@
 
 | 8b | Автоисправление: `watch(currentErrors, { deep: true })` + debounce 1 с, максимум 2 попытки, сброс при новой генерации | `generate.vue` |
 
+| 9a | Логика вынесена в composable `useComponentGenerator()`; флаг `isAutoFixing` | `app/composables/useComponentGenerator.ts` |
+
+| 9b | Вкладки Preview/Code (ARIA, `v-show`), Copy, Download `.vue`, `FixPanel`; `:key="compileId"` перезапускает превью после каждой компиляции | `ResultTabs.vue`, `CodeView.vue`, `DownloadButton.vue`, `FixPanel.vue` |
+
 **Ядро готово** 🎉 — генерация → валидация → компиляция → превью → автоисправление.
 
 ## Сейчас ⏳
 
-**Шаг 9. Интерфейс** — вкладки «Превью / Код», «Копировать», скачать `.vue`; убрать сырые блоки JS/CSS;
-разнести `generate.vue` (~180 строк скрипта) на компоненты/composable.
+**Шаг 9. Интерфейс**
+- 9a ✅
+- 9b ✅
+- 9c ⏳: `app/assets/css/main.css` (токены через `light-dark()`, тёмная тема, кнопки, `:focus-visible`),
+  шапка и контейнер в `app.vue`, стили `generate.vue`, токены вместо жёстких цветов в компонентах
 
 ## Дальше
 
