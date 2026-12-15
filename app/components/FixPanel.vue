@@ -41,14 +41,27 @@ defineEmits<{ fix: [] }>();
 
 <style scoped>
 .fix-panel {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
   padding: 12px 16px;
-  border: 1px solid #f0c36d;
-  background: #fff8e6;
-  border-radius: 8px;
-  margin-bottom: 12px;
+  border: 1px solid var(--warning-border);
+  background: var(--warning-bg);
+  border-radius: var(--radius);
 }
-pre {
-  white-space: pre-wrap;
+p,
+ul {
   margin: 0;
+}
+ul {
+  padding-left: 20px;
+}
+/* Error messages, not code blocks: drop the global pre box */
+pre {
+  padding: 0;
+  border: none;
+  background: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 </style>

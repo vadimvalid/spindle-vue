@@ -34,7 +34,7 @@ function handleSubmit() {
 
 <template>
   <div>
-    <form @submit.prevent="handleSubmit">
+    <form class="prompt-form" @submit.prevent="handleSubmit">
       <label for="prompt">Describe a component</label>
       <textarea
         id="prompt"
@@ -42,22 +42,26 @@ function handleSubmit() {
         placeholder="e.g. product card with image, title, price and buy button"
         rows="4"
       />
-      <button type="submit" :disabled="!canSend">Generate</button>
-      <button v-if="isLoading" type="button" @click="stop">Stop</button>
+      <div class="actions">
+        <button type="submit" class="primary" :disabled="!canSend">
+          Generate
+        </button>
+        <button v-if="isLoading" type="button" @click="stop">Stop</button>
+      </div>
     </form>
 
-    <div v-if="error" role="alert">
+    <div v-if="error" class="error" role="alert">
       <p>Something went wrong: {{ error.message }}</p>
     </div>
 
     <!-- 1. Идёт генерация: показываем код по мере поступления -->
-    <section v-if="isLoading" aria-busy="true">
+    <section v-if="isLoading" class="streaming" aria-busy="true">
       <p>Generating {{ object?.name ?? "component" }}…</p>
       <pre v-if="object?.code"><code>{{ object.code }}</code></pre>
     </section>
 
     <!-- 2. Модель вернула что-то невалидное -->
-    <div v-else-if="validation && !validation.ok" role="alert">
+    <div v-else-if="validation && !validation.ok" class="error" role="alert">
       <p>❌ Validation failed:</p>
       <ul>
         <li v-for="issue in validation.issues" :key="issue">{{ issue }}</li>
@@ -65,21 +69,21 @@ function handleSubmit() {
     </div>
 
     <!-- 3. Есть валидный компонент -->
-    <section v-else-if="component">
-      <header>
+    <section v-else-if="component" class="result">
+      <header class="result-header">
         <h2>{{ component.name }}</h2>
         <DownloadButton :code="component.code" :name="component.name" />
       </header>
-      <p>{{ component.description }}</p>
+      <p class="description">{{ component.description }}</p>
 
-      <ul v-if="component.props.length">
+      <ul v-if="component.props.length" class="props" aria-label="Props">
         <li v-for="prop in component.props" :key="prop.name">
           <code>{{ prop.name }}: {{ prop.type }}</code>
           <span v-if="prop.required"> (required)</span>
         </li>
       </ul>
 
-      <p v-if="isCompiling">Compiling…</p>
+      <p v-if="isCompiling" class="muted">Compiling…</p>
 
       <FixPanel
         v-if="currentErrors.length"
@@ -105,7 +109,9 @@ function handleSubmit() {
             :css="compiled.css"
             @runtime-error="onRuntimeError"
           />
-          <p v-else>Preview will appear after a successful compilation.</p>
+          <p v-else class="muted">
+            Preview will appear after a successful compilation.
+          </p>
         </template>
 
         <template #code>
@@ -115,3 +121,74 @@ function handleSubmit() {
     </section>
   </div>
 </template>
+
+<style scoped>
+.prompt-form {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 32px;
+}
+.prompt-form label {
+  font-weight: 600;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.streaming {
+  display: grid;
+  gap: 12px;
+}
+.streaming p,
+.description,
+.muted {
+  margin: 0;
+  color: var(--text-muted);
+}
+.streaming pre {
+  max-height: 400px;
+}
+
+.error {
+  color: var(--danger);
+}
+
+.result {
+  display: grid;
+  /* minmax(0, …): a long unbreakable child can't stretch the column past the screen */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.result-header > * {
+  min-width: 0;
+  /* PascalCase names have no spaces: allow breaking anywhere */
+  overflow-wrap: anywhere;
+}
+.result-header h2 {
+  margin: 0;
+}
+
+.props {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.props li {
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.875rem;
+}
+</style>

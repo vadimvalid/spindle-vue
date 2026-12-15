@@ -37,7 +37,14 @@ const label = computed(
 
 <template>
   <div class="code-view">
-    <button type="button" class="copy" @click="copy">{{ label }}</button>
+    <button
+      type="button"
+      class="copy"
+      aria-label="Copy code to clipboard"
+      @click="copy"
+    >
+      {{ label }}
+    </button>
     <span class="visually-hidden" aria-live="polite">
       {{ status === "copied" ? "Code copied to clipboard" : "" }}
     </span>
@@ -54,13 +61,9 @@ const label = computed(
   top: 8px;
   right: 8px;
 }
+/* Base pre styles live in main.css */
 pre {
-  margin: 0;
-  padding: 16px;
-  overflow: auto;
   max-height: 500px;
-  background: #f6f8fa;
-  border-radius: 8px;
 }
 .visually-hidden {
   position: absolute;

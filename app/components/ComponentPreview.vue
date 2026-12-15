@@ -73,8 +73,9 @@ onBeforeUnmount(() => window.removeEventListener("message", onMessage));
 iframe {
   width: 100%;
   min-height: 400px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  /* Generated components are designed for a light background, whatever our theme */
   background: white;
 }
 </style>

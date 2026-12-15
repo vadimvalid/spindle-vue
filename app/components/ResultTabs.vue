@@ -62,18 +62,25 @@ function onKeydown(event: KeyboardEvent, index: number) {
 [role="tablist"] {
   display: flex;
   gap: 4px;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--border);
   margin-bottom: 12px;
 }
 [role="tab"] {
   padding: 8px 16px;
   border: none;
-  background: none;
   border-bottom: 2px solid transparent;
+  /* Undo the global button look: tabs are underlined, not boxed */
+  border-radius: 0;
+  background: none;
+  color: var(--text-muted);
   cursor: pointer;
 }
+[role="tab"]:hover {
+  color: var(--text);
+}
 [role="tab"][aria-selected="true"] {
-  border-bottom-color: currentColor;
+  border-bottom-color: var(--accent);
+  color: var(--text);
   font-weight: 600;
 }
 </style>
