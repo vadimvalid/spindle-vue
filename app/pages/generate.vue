@@ -8,6 +8,9 @@ const {
   isLoading,
   error,
   generate,
+  refine,
+  canRefine,
+  requests,
   stop,
   validation,
   component,
@@ -29,6 +32,15 @@ const canSend = computed(() => !isLoading.value && !!prompt.value.trim());
 function handleSubmit() {
   if (!canSend.value) return;
   generate(prompt.value.trim());
+}
+
+const refineText = ref("");
+
+function handleRefine() {
+  const text = refineText.value.trim();
+  if (!text || !canRefine.value) return;
+  refine(text);
+  refineText.value = "";
 }
 </script>
 
@@ -76,12 +88,32 @@ function handleSubmit() {
       </header>
       <p class="description">{{ component.description }}</p>
 
+      <ol v-if="requests.length > 1" class="history" aria-label="Request history">
+        <li v-for="(request, i) in requests" :key="i">{{ request }}</li>
+      </ol>
+
       <ul v-if="component.props.length" class="props" aria-label="Props">
         <li v-for="prop in component.props" :key="prop.name">
           <code>{{ prop.name }}: {{ prop.type }}</code>
           <span v-if="prop.required"> (required)</span>
         </li>
       </ul>
+
+      <form class="refine-form" @submit.prevent="handleRefine">
+        <label for="refine">Refine this component</label>
+        <div class="refine-row">
+          <input
+            id="refine"
+            v-model="refineText"
+            type="text"
+            placeholder="e.g. make the button blue"
+            autocomplete="off"
+          />
+          <button type="submit" :disabled="!canRefine || !refineText.trim()">
+            Apply
+          </button>
+        </div>
+      </form>
 
       <p v-if="isCompiling" class="muted">Compiling…</p>
 
@@ -174,6 +206,30 @@ function handleSubmit() {
 }
 .result-header h2 {
   margin: 0;
+}
+
+.history {
+  margin: 0;
+  padding-left: 1.5em;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.refine-form {
+  display: grid;
+  gap: 8px;
+}
+.refine-form label {
+  font-weight: 600;
+}
+.refine-row {
+  display: flex;
+  gap: 8px;
+}
+.refine-row input {
+  flex: 1;
+  /* default min-width of inputs would push the button off a narrow screen */
+  min-width: 0;
 }
 
 .props {

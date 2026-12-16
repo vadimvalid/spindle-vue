@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ComponentSchema } from "#shared/schemas/component";
 
 const FixRequestSchema = z.object({
-  prompt: z.string().trim().min(1).max(2000),
+  prompt: z.string().trim().min(1).max(10_000),
   code: z.string().min(1).max(50_000),
   errors: z.array(z.string().max(2000)).min(1).max(20),
 });

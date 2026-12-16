@@ -15,7 +15,8 @@ export const MAX_AUTO_FIXES = 2;
 const AUTO_FIX_DELAY_MS = 1000;
 
 export function useComponentGenerator() {
-  const lastPrompt = ref("");
+  // Original prompt + every refinement: the fix prompt needs the whole history
+  const requests = ref<string[]>([]);
   const validation = ref<Validation | null>(null);
   const compiled = ref<CompileResult | null>(null);
   const isCompiling = ref(false);
@@ -110,15 +111,38 @@ export function useComponentGenerator() {
     validation.value?.ok ? validation.value.component : null,
   );
 
-  function generate(prompt: string) {
+  const canRefine = computed(
+    () =>
+      component.value !== null &&
+      !isLoading.value &&
+      !isCompiling.value &&
+      !isFixing.value,
+  );
+
+  // Shared reset before a new model run: a new version gets fresh auto-fix attempts
+  function resetRun() {
     clearTimeout(autoFixTimer);
     autoFixAttempts.value = 0;
     validation.value = null;
     compiled.value = null;
     runtimeErrors.value = [];
     fixError.value = null;
-    lastPrompt.value = prompt;
+  }
+
+  function generate(prompt: string) {
+    resetRun();
+    requests.value = [prompt];
     submit({ prompt });
+  }
+
+  function refine(instruction: string) {
+    if (!canRefine.value || !component.value) return;
+    // Read the code BEFORE resetRun(): `component` is computed from `validation`
+    const code = component.value.code;
+    resetRun();
+    requests.value.push(instruction);
+    // Same streaming endpoint: with `code` the server builds a refine prompt
+    submit({ prompt: instruction, code });
   }
 
   function onRuntimeError(message: string) {
@@ -136,7 +160,7 @@ export function useComponentGenerator() {
       const fixed = await $fetch("/api/fix", {
         method: "POST",
         body: {
-          prompt: lastPrompt.value,
+          prompt: requests.value.join("\nThen: "),
           code: validation.value.component.code,
           errors: currentErrors.value,
         },
@@ -181,6 +205,9 @@ export function useComponentGenerator() {
     isLoading,
     error,
     generate,
+    refine,
+    canRefine,
+    requests,
     stop,
     validation,
     component,

@@ -38,3 +38,26 @@ export function buildFixPrompt(input: {
     "Return the complete fixed component, not a diff.",
   ].join("\n");
 }
+
+export function buildRefinePrompt(input: {
+  code: string;
+  instruction: string;
+}): string {
+  return [
+    "Here is an existing Vue component.",
+    "",
+    "<code>",
+    input.code,
+    "</code>",
+    "",
+    "Apply this change request to it:",
+    "",
+    "<change>",
+    input.instruction,
+    "</change>",
+    "",
+    "Change only what the request asks for. Keep everything else as is:",
+    "the component name, props, structure, styles and behaviour.",
+    "Return the complete updated component, not a diff.",
+  ].join("\n");
+}
