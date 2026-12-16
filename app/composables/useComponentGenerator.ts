@@ -11,6 +11,13 @@ export type Validation =
   | { ok: true; component: GeneratedComponent }
   | { ok: false; issues: string[] };
 
+// Everything needed to put the last working version back on screen
+type Snapshot = {
+  validation: Validation;
+  compiled: CompileResult | null;
+  autoFixAttempts: number;
+};
+
 export const MAX_AUTO_FIXES = 2;
 const AUTO_FIX_DELAY_MS = 1000;
 
@@ -26,6 +33,9 @@ export function useComponentGenerator() {
   const fixError = ref<string | null>(null);
   const autoFixAttempts = ref(0);
   const compileId = ref(0);
+  const refineError = ref<string | null>(null);
+  // Set while a refinement is in flight; null for a fresh generation
+  let beforeRefine: Snapshot | null = null;
   let autoFixTimer: ReturnType<typeof setTimeout> | undefined;
 
   async function compile(code: string) {
@@ -63,6 +73,20 @@ export function useComponentGenerator() {
         };
   }
 
+  // A failed refinement must not wipe out a working component: roll back.
+  // Returns false for a fresh generation (nothing to roll back to).
+  function restoreBeforeRefine(reason: string): boolean {
+    if (!beforeRefine) return false;
+    validation.value = beforeRefine.validation;
+    compiled.value = beforeRefine.compiled;
+    autoFixAttempts.value = beforeRefine.autoFixAttempts;
+    beforeRefine = null;
+    compileId.value++; // remount the preview with the old code
+    requests.value.pop(); // the failed instruction is not part of the history
+    refineError.value = `Refinement failed, kept the previous version: ${reason}`;
+    return true;
+  }
+
   const { object, submit, isLoading, error, stop } = useObject({
     api: "/api/generate",
     schema: ComponentSchema,
@@ -70,27 +94,44 @@ export function useComponentGenerator() {
     onFinish: ({ object: result, error: streamError }) => {
       // A text stream has no error channel: if the model call fails on the server,
       // the client just gets an empty body, so `result` is undefined
-      if (streamError) {
-        validation.value = { ok: false, issues: [streamError.message] };
+      // Empty body comes with a streamError too (a Zod dump): check it first
+      // to show a readable message
+      if (!result) {
+        const message =
+          "Model returned no output (provider error?). Check the server logs.";
+        if (restoreBeforeRefine(message)) return;
+        validation.value = { ok: false, issues: [message] };
         return;
       }
-      if (!result) {
-        validation.value = {
-          ok: false,
-          issues: [
-            "Model returned no output (provider error?). Check the server logs.",
-          ],
-        };
+      if (streamError) {
+        if (restoreBeforeRefine(streamError.message)) return;
+        validation.value = { ok: false, issues: [streamError.message] };
         return;
       }
 
       // Cheap deterministic fix first, then content checks
-      validation.value = validateComponent(result);
-      if (validation.value.ok) {
-        compile(validation.value.component.code);
+      const checked = validateComponent(result);
+      if (!checked.ok && restoreBeforeRefine(checked.issues.join("; "))) return;
+
+      // Valid result (or a fresh generation): the new version replaces the old one.
+      // Compile errors are not rolled back: auto-fix handles them.
+      beforeRefine = null;
+      validation.value = checked;
+      if (checked.ok) {
+        compile(checked.component.code);
       }
     },
+    // HTTP errors (e.g. 400 from body validation) end up here, not in onFinish
+    onError: (err) => {
+      restoreBeforeRefine(err.message);
+    },
   });
+
+  // Stop aborts the request without calling onFinish/onError
+  async function cancel() {
+    await stop();
+    restoreBeforeRefine("stopped");
+  }
 
   const currentErrors = computed(() =>
     compiled.value && !compiled.value.ok
@@ -127,10 +168,12 @@ export function useComponentGenerator() {
     compiled.value = null;
     runtimeErrors.value = [];
     fixError.value = null;
+    refineError.value = null;
   }
 
   function generate(prompt: string) {
     resetRun();
+    beforeRefine = null;
     requests.value = [prompt];
     submit({ prompt });
   }
@@ -139,6 +182,11 @@ export function useComponentGenerator() {
     if (!canRefine.value || !component.value) return;
     // Read the code BEFORE resetRun(): `component` is computed from `validation`
     const code = component.value.code;
+    beforeRefine = {
+      validation: validation.value!,
+      compiled: compiled.value,
+      autoFixAttempts: autoFixAttempts.value,
+    };
     resetRun();
     requests.value.push(instruction);
     // Same streaming endpoint: with `code` the server builds a refine prompt
@@ -208,7 +256,8 @@ export function useComponentGenerator() {
     refine,
     canRefine,
     requests,
-    stop,
+    refineError,
+    stop: cancel,
     validation,
     component,
     compiled,

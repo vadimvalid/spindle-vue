@@ -19,17 +19,17 @@
 | 9a | Логика вынесена в composable `useComponentGenerator()`; флаг `isAutoFixing` | `app/composables/useComponentGenerator.ts` |
 | 9b | Вкладки Preview/Code (ARIA, `v-show`), Copy, Download `.vue`, `FixPanel`; `:key="compileId"` перезапускает превью после каждой компиляции | `ResultTabs.vue`, `CodeView.vue`, `DownloadButton.vue`, `FixPanel.vue` |
 | 9c | Стили: токены через `light-dark()` + тёмная тема, кнопки, `:focus-visible`, шапка и контейнер, мобильная ширина без горизонтальной прокрутки | `app/assets/css/main.css`, `app.vue`, `generate.vue` |
+| 10 | Доработка компонента: `/api/generate` принимает необязательный `code` → `buildRefinePrompt()`; `refine()` + `canRefine` + история `requests` (вся история уходит в `/api/fix`); форма Refine и список шагов; неудачная доработка (ошибка модели/HTTP, невалидный ответ, Stop) откатывается к последней рабочей версии (`beforeRefine` + `restoreBeforeRefine()`) | `generate.post.ts`, `prompts.ts`, `useComponentGenerator.ts`, `generate.vue` |
 
 **Ядро готово** 🎉 — генерация → валидация → компиляция → превью → автоисправление.
 
 ## Сейчас ⏳
 
-**Шаг 10. Доработка компонента** — «сделай кнопку синей» правит текущий компонент, а не генерирует новый.
+**Шаг 11. История генераций** — сохранять компоненты в `localStorage`, потом в БД.
 
 ## Дальше
 
 **Дополнительно:**
-11. История генераций (`localStorage`, потом БД).
 12. Защита API: rate limit на `/api/generate` и `/api/compile`.
 13. Тесты (`compileSfc` на Vitest) и деплой.
 

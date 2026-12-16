@@ -11,6 +11,7 @@ const {
   refine,
   canRefine,
   requests,
+  refineError,
   stop,
   validation,
   component,
@@ -114,6 +115,8 @@ function handleRefine() {
           </button>
         </div>
       </form>
+
+      <p v-if="refineError" class="error" role="alert">{{ refineError }}</p>
 
       <p v-if="isCompiling" class="muted">Compiling…</p>
 
